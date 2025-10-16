@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF/Image မှ Excel သို့ ဒေတာထုတ်ယူခြင်း</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- pdf.js for PDF processing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.11.338/pdf.min.js"></script>
+    <!-- xlsx.js (SheetJS) for Excel generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.5/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Padauk:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Padauk', sans-serif;
+            background-color: #f0f2f5; /* Lighter gray background */
+        }
+        .main-panel {
+            background-color: white;
+            border-radius: 1.5rem; /* More rounded corners */
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            transition: all 0.3s ease-in-out;
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #4f46e5; /* Indigo color */
+            animation: spin 1s ease infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        #table-preview-container table th,
+        #table-preview-container table td {
+            border: 1px solid #e5e7eb;
+            padding: 10px 14px;
+            white-space: nowrap;
+        }
+        #table-preview-container table th {
+            background-color: #f9fafb;
+            font-weight: 600; /* Semi-bold */
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            font-weight: 700;
+            padding: 0.75rem 1rem;
+            border-radius: 0.75rem; /* More rounded buttons */
+            transition: all 0.2s ease-in-out;
+            box-shadow: 0 1px 3px 0 rgba(0,0,0,0.1), 0 1px 2px 0 rgba(0,0,0,0.06);
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+        }
+        .btn-primary {
+            background-color: #4f46e5;
+            color: white;
+        }
+        .btn-primary:hover {
+            background-color: #4338ca;
+        }
+        .btn-primary:disabled {
+            background-color: #a5b4fc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        .btn-secondary {
+            background-color: #6b7280;
+            color: white;
+        }
+        .btn-secondary:hover {
+            background-color: #4b5563;
+        }
+        .btn-success {
+            background-color: #16a34a;
+            color: white;
+        }
+        .btn-success:hover {
+            background-color: #15803d;
+        }
+    </style>
+</head>
+<body class="antialiased text-gray-800">
+
+    <div class="container mx-auto p-4 md:p-8 min-h-screen flex items-center">
+        <div class="w-full flex flex-col md:flex-row md:space-x-8">
+
+            <!-- Left Column: Input and Controls -->
+            <div class="md:w-1/2">
+                <div class="main-panel p-8 md:p-10">
+                    <header class="text-center mb-8">
+                        <div class="flex items-center justify-center gap-3 text-gray-800">
+                             <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                            <h1 class="text-3xl md:text-4xl font-bold">PDF/Image to Excel</h1>
+                        </div>
+                        <p class="text-gray-500 mt-3">သင်၏ဖိုင်များကိုတင်ပြီး အချက်အလက်များကို Excel အဖြစ်သို့ ပြောင်းလဲပါ။</p>
+                    </header>
+                    <main>
+                        <!-- File Upload Section -->
+                        <div id="upload-section" class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-indigo-500 hover:bg-indigo-50 transition-colors">
+                            <input type="file" id="file-input" class="hidden" accept=".pdf, image/png, image/jpeg, image/jpg" multiple>
+                            <div id="file-drop-area">
+                                <svg class="mx-auto h-12 w-12 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l-3.75 3.75M12 9.75l3.75 3.75M3 17.25V6.75a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 6.75v10.5a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 17.25z" />
+                                </svg>
+                                <p class="mt-2 font-semibold text-indigo-600">ဖိုင်များကို ဒီနေရာသို့ဆွဲထည့်ပါ (သို့) နှိပ်၍ရွေးချယ်ပါ</p>
+                                <p class="text-xs text-gray-500 mt-1">PDF, PNG, JPG (ဖိုင်များစွာတင်နိုင်သည်)</p>
+                            </div>
+                        </div>
+                        <div id="file-info" class="hidden mt-4 text-left">
+                            <p class="text-gray-700 font-semibold mb-2">ရွေးချယ်ထားသောဖိုင်များ:</p>
+                            <ul id="file-list" class="list-disc list-inside bg-gray-50 p-3 rounded-lg max-h-32 overflow-y-auto"></ul>
+                        </div>
+                        <div class="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-4 mt-6">
+                            <button id="extract-btn" class="w-full btn btn-primary" disabled>
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                  <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                                </svg>
+                                <span>Data ထုတ်ယူမည်</span>
+                            </button>
+                            <button id="clear-btn" class="w-full btn btn-secondary">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                                <span>ရှင်းလင်းမည်</span>
+                            </button>
+                        </div>
+
+                        <!-- Loading and Error Section -->
+                        <div id="loading-section" class="hidden text-center my-6">
+                            <div class="spinner mx-auto"></div>
+                            <p id="loading-text" class="mt-4 text-gray-600">AI မှ ဒေတာများအား ခွဲခြမ်းစိတ်ဖြာနေပါသည်...</p>
+                        </div>
+                        <div id="error-section" class="hidden my-4 p-4 bg-red-100 border border-red-400 text-red-700 rounded-lg">
+                            <p id="error-message"></p>
+                        </div>
+                    </main>
+                </div>
+            </div>
+
+            <!-- Right Column: Excel Preview -->
+            <div class="md:w-1/2 mt-8 md:mt-0">
+                 <div class="main-panel p-8 md:p-10 h-full flex flex-col">
+                    <h2 class="text-2xl font-bold mb-4 text-center text-gray-800">Excel Preview</h2>
+                    <div id="table-preview-container" class="overflow-auto flex-grow border border-gray-200 rounded-lg flex items-center justify-center bg-gray-50/50">
+                        <div id="preview-placeholder" class="text-center text-gray-500">
+                             <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto h-16 w-16 text-gray-300" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5v-1.5M3.375 19.5L5.625 4.5h12.75L20.625 19.5M5.625 4.5h12.75M5.625 4.5L3.375 19.5m0 0a1.125 1.125 0 01-1.125-1.125M20.625 19.5a1.125 1.125 0 00-1.125-1.125m1.125-1.5L18.375 4.5m-15 15L5.625 4.5m12.75 0l2.25 15m0 0a1.125 1.125 0 00-1.125-1.125M18.375 4.5l-2.25 15m-1.5-15l-1.5 15m-1.5-15l-1.5 15m-1.5-15l-1.5 15m1.5-15l-1.5 15" />
+                            </svg>
+                            <p class="mt-4 font-semibold">Data မရှိသေးပါ</p>
+                            <p class="text-sm">ဖိုင်များတင်ပြီးနောက် ဤနေရာတွင် Preview ပြပါမည်။</p>
+                        </div>
+                    </div>
+                    <button id="download-btn" class="w-full btn btn-success mt-6 hidden">
+                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        <span>Excel ဖိုင် ဒေါင်းလုဒ်ဆွဲမည်</span>
+                    </button>
+                 </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        const TARGET_COLUMNS = ["Vr No", "WIP", "Date", "Part Number", "Car no", "Owner Name", "SA Name", "Car Name", "CHASSIES", "CARD NO"];
+        const FULL_EXCEL_COLUMNS = [
+            "Vr No", "WIP", "Date", "Part Number", "Unit", "Parts Name", "Service Sale", "Unit Cost", "Unit Revenue", 
+            "Total Cost", "Cash Revenue", "Credit Revenue", "Car no", "Owner Name", "SA Name", "BLANK_COL_1", "TYPE", 
+            "PM", "Car Name", "CHASSIES", "REMARK", "CARD NO", "GP", "PROFIT PERCENTAGE", "SA ACCESSORIES", 
+            "PART NAME ACCESSORIES", "TECHNICIAN ACCESSORIES", "Transfer Cost", "TYPE_2"
+        ];
+        
+        // --- ELEMENT SELECTIONS ---
+        const fileInput = document.getElementById('file-input');
+        const uploadSection = document.getElementById('upload-section');
+        const fileInfo = document.getElementById('file-info');
+        const fileList = document.getElementById('file-list');
+        const extractBtn = document.getElementById('extract-btn');
+        const clearBtn = document.getElementById('clear-btn');
+        const loadingSection = document.getElementById('loading-section');
+        const loadingText = document.getElementById('loading-text');
+        const errorSection = document.getElementById('error-section');
+        const errorMessage = document.getElementById('error-message');
+        const tablePreviewContainer = document.getElementById('table-preview-container');
+        const downloadBtn = document.getElementById('download-btn');
+        const previewPlaceholder = document.getElementById('preview-placeholder');
+
+        
+        let allExtractedData = [];
+        let selectedFiles = [];
+
+        // Setup PDF.js worker
+        pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.11.338/pdf.worker.min.js`;
+
+        // --- EVENT LISTENERS ---
+        uploadSection.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => handleFileSelect(e.target.files));
+
+        ['dragover', 'dragleave', 'drop'].forEach(eventName => {
+            uploadSection.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        uploadSection.addEventListener('dragenter', () => uploadSection.classList.add('border-indigo-500', 'bg-indigo-50'));
+        uploadSection.addEventListener('dragleave', () => uploadSection.classList.remove('border-indigo-500', 'bg-indigo-50'));
+        uploadSection.addEventListener('drop', (e) => {
+            uploadSection.classList.remove('border-indigo-500', 'bg-indigo-50');
+            handleFileSelect(e.dataTransfer.files);
+        });
+
+        extractBtn.addEventListener('click', processFiles);
+        downloadBtn.addEventListener('click', downloadExcel);
+        clearBtn.addEventListener('click', fullReset);
+
+        // --- CORE FUNCTIONS ---
+        function handleFileSelect(files) {
+            if (files && files.length > 0) {
+                selectedFiles = Array.from(files);
+                fileList.innerHTML = '';
+                selectedFiles.forEach(f => {
+                    const li = document.createElement('li');
+                    li.textContent = f.name;
+                    fileList.appendChild(li);
+                });
+                fileInfo.classList.remove('hidden');
+                extractBtn.disabled = false;
+                resetState();
+            }
+        }
+
+        async function processFiles() {
+            if (selectedFiles.length === 0) return;
+            resetState();
+            loadingSection.classList.remove('hidden');
+            extractBtn.disabled = true;
+            clearBtn.disabled = true;
+
+            try {
+                for (let i = 0; i < selectedFiles.length; i++) {
+                    const file = selectedFiles[i];
+                    loadingText.textContent = `ဖိုင် ${i + 1} ကို စစ်ဆေးနေပါသည်: ${file.name}...`;
+                    
+                    const fileType = file.type;
+                    let dataForApi;
+
+                    if (fileType.startsWith('image/')) {
+                        const base64Image = await toBase64(file);
+                        dataForApi = { inlineData: { mimeType: fileType, data: base64Image.split(',')[1] } };
+                    } else if (fileType === 'application/pdf') {
+                        const pdfText = await getPdfText(file);
+                        dataForApi = { text: pdfText };
+                    } else {
+                        console.warn(`Unsupported file type: ${file.name}. Skipping.`);
+                        continue;
+                    }
+                    await callGeminiApiAndProcess(dataForApi);
+                }
+
+                if(allExtractedData.length > 0) {
+                    displayTable(allExtractedData);
+                } else {
+                     showError("AI did not find any relevant tabular data in the selected files.");
+                }
+
+            } catch (err)
+ {
+                console.error("Extraction Error:", err);
+                showError("An error occurred during data extraction: " + err.message);
+            } finally {
+                loadingSection.classList.add('hidden');
+                if(selectedFiles.length > 0) extractBtn.disabled = false;
+                clearBtn.disabled = false;
+            }
+        }
+        
+        async function callGeminiApiAndProcess(dataForApi) {
+            const apiKey = "AIzaSyD5edLb6wVsQ5NXmtJ7FmE4Netp6YgdJD0"; 
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${apiKey}`;
+            
+            const systemPrompt = `You are an expert data extraction agent. Your task is to analyze the provided content and extract data for specific fields.
+            - Only extract data for the following ${TARGET_COLUMNS.length} fields: ${TARGET_COLUMNS.join(", ")}.
+            - The input might have more columns; you must ignore them.
+            - Format the output as a JSON array of objects. Each object represents a row.
+            - Each object in the array MUST contain ONLY the keys listed above.
+            - If you cannot find a value for a specific field in a row, use an empty string "" as its value.
+            - Ensure the JSON is well-formed. Do not include any explanations or text outside of the JSON array.
+            - Pay close attention to Burmese characters and numbers.`;
+
+            const payload = {
+                contents: [{ parts: [{ text: "Extract the tabular data from this document based on the specific fields required." }, dataForApi] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] }
+            };
+
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) throw new Error(`API request failed with status ${response.status}.`);
+
+            const result = await response.json();
+            const candidate = result.candidates?.[0];
+
+            if (!candidate?.content?.parts?.[0]?.text) {
+                console.warn("API response did not contain text. Skipping file.");
+                return;
+            };
+
+            let rawText = candidate.content.parts[0].text;
+            const jsonMatch = rawText.match(/```json\s*([\s\S]*?)\s*```|(\[[\s\S]*\])/);
+            if (!jsonMatch) {
+                console.warn("AI did not return a valid JSON array. Skipping file.");
+                return;
+            };
+            
+            try {
+                const partialData = JSON.parse(jsonMatch[1] || jsonMatch[2]);
+                if (Array.isArray(partialData)) {
+                    partialData.forEach(partialRow => {
+                        const fullRow = {};
+                        FULL_EXCEL_COLUMNS.forEach(header => {
+                            const cleanHeader = header.replace(/_.$/, '');
+                            if (Object.prototype.hasOwnProperty.call(partialRow, header)) {
+                                fullRow[header] = partialRow[header];
+                            } else if (Object.prototype.hasOwnProperty.call(partialRow, cleanHeader)) {
+                                fullRow[header] = partialRow[cleanHeader];
+                            } else {
+                                fullRow[header] = '';
+                            }
+                        });
+                        allExtractedData.push(fullRow);
+                    });
+                }
+            } catch (e) {
+                console.error("Failed to parse JSON from AI:", e);
+            }
+        }
+        
+        function displayTable(data) {
+            previewPlaceholder.classList.add('hidden');
+            tablePreviewContainer.innerHTML = '';
+            tablePreviewContainer.classList.remove('flex', 'items-center', 'justify-center');
+            
+            const table = document.createElement('table');
+            table.className = 'min-w-full text-sm';
+            
+            const thead = document.createElement('thead');
+            const headerRow = document.createElement('tr');
+            FULL_EXCEL_COLUMNS.forEach(headerText => {
+                const th = document.createElement('th');
+                th.className = 'px-4 py-3 text-left text-xs font-medium text-gray-600 uppercase tracking-wider';
+                th.textContent = headerText.startsWith('BLANK_') ? '' : headerText.replace(/_.$/, '');
+                headerRow.appendChild(th);
+            });
+            thead.appendChild(headerRow);
+            table.appendChild(thead);
+
+            const tbody = document.createElement('tbody');
+            tbody.className = 'bg-white divide-y divide-gray-200';
+            data.forEach(rowData => {
+                const row = document.createElement('tr');
+                FULL_EXCEL_COLUMNS.forEach(header => {
+                    const td = document.createElement('td');
+                    td.className = 'px-4 py-3 text-gray-800';
+                    td.textContent = rowData[header];
+                    row.appendChild(td);
+                });
+                tbody.appendChild(row);
+            });
+            table.appendChild(tbody);
+            tablePreviewContainer.appendChild(table);
+            downloadBtn.classList.remove('hidden');
+        }
+
+        function downloadExcel() {
+            if (allExtractedData.length === 0) return;
+
+            const dataForSheet = allExtractedData.map(row => {
+                const newRow = {};
+                FULL_EXCEL_COLUMNS.forEach(header => {
+                    const cleanHeader = header.startsWith('BLANK_') ? '' : header.replace(/_.$/, '');
+                    newRow[cleanHeader] = row[header];
+                });
+                return newRow;
+            });
+
+            const worksheet = XLSX.utils.json_to_sheet(dataForSheet);
+
+            const borderStyle = { style: 'thin', color: { auto: 1 } };
+            const allBorders = { top: borderStyle, bottom: borderStyle, left: borderStyle, right: borderStyle };
+            const headerCellStyle = {
+                font: { bold: true },
+                fill: { fgColor: { rgb: "F3F4F6" } },
+                border: { ...allBorders, bottom: { style: 'medium', color: { auto: 1 } } }
+            };
+            const dataCellStyle = { border: allBorders };
+            const range = XLSX.utils.decode_range(worksheet['!ref']);
+            for (let R = range.s.r; R <= range.e.r; ++R) {
+                for (let C = range.s.c; C <= range.e.c; ++C) {
+                    const cell_address = { c: C, r: R };
+                    const cell_ref = XLSX.utils.encode_cell(cell_address);
+                    if (!worksheet[cell_ref]) continue;
+                    worksheet[cell_ref].s = (R === 0) ? headerCellStyle : dataCellStyle;
+                }
+            }
+            if (!worksheet['!rows']) worksheet['!rows'] = [];
+            worksheet['!rows'][0] = { hpx: 30 };
+            
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "ExtractedData");
+            const firstFileName = selectedFiles.length > 0 ? selectedFiles[0].name : 'Extracted_Data';
+            const outputFileName = (firstFileName.split('.').slice(0, -1).join('.') || 'data') + '.xlsx';
+            XLSX.writeFile(workbook, outputFileName);
+        }
+
+        // --- UTILITY FUNCTIONS ---
+        function resetState() {
+            allExtractedData = [];
+            errorSection.classList.add('hidden');
+            tablePreviewContainer.innerHTML = '';
+            previewPlaceholder.classList.remove('hidden');
+            if (!tablePreviewContainer.classList.contains('flex')) {
+                tablePreviewContainer.classList.add('flex', 'items-center', 'justify-center');
+            }
+            downloadBtn.classList.add('hidden');
+        }
+
+        function fullReset() {
+            fileInput.value = '';
+            selectedFiles = [];
+            
+            fileList.innerHTML = '';
+            fileInfo.classList.add('hidden');
+
+            extractBtn.disabled = true;
+
+            resetState();
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorSection.classList.remove('hidden');
+        }
+
+        const toBase64 = file => new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = error => reject(error);
+        });
+
+        async function getPdfText(file) {
+            const fileReader = new FileReader();
+            return new Promise((resolve, reject) => {
+                fileReader.onload = async function() {
+                    const typedarray = new Uint8Array(this.result);
+                    const pdf = await pdfjsLib.getDocument(typedarray).promise;
+                    let fullText = '';
+                    for (let i = 1; i <= pdf.numPages; i++) {
+                        const page = await pdf.getPage(i);
+                        const textContent = await page.getTextContent();
+                        fullText += textContent.items.map(s => s.str).join(' ') + '\n\n';
+                    }
+                    resolve(fullText);
+                };
+                fileReader.onerror = reject;
+                fileReader.readAsArrayBuffer(file);
+            });
+        }
+    </script>
+</body>
+</html>
+
